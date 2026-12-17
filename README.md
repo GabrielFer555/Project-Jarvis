@@ -4,7 +4,7 @@ Robô conversacional que anda e usa uma LLM como cérebro de operações.
 
 O objetivo é um assistente físico: escuta, pensa, fala e se move. Cada etapa é construída e validada isoladamente antes de entrar no loop principal.
 
-Mapa das funcionalidades: [docs/](docs/README.md) — [API](docs/api/regra-de-negocio.md), [cérebro](docs/cerebro-llm/regra-de-negocio.md), [chat texto](docs/chat-texto/regra-de-negocio.md), [CI](docs/ci/regra-de-negocio.md), [memória](docs/memoria-conversacional/regra-de-negocio.md), [rosto](docs/rosto-do-robo/regra-de-negocio.md), [spec](docs/spec/regra-de-negocio.md), [voz](docs/voz/regra-de-negocio.md). Padrões do projeto: [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md). Histórico detalhado: [docs/progresso.md](docs/progresso.md). Plano e decisão de cada task: [spec/](spec/task-spec-docs-vivas-006/plano.md) (skill spec; a execução é `/rock-it`).
+Mapa das funcionalidades: [docs/](docs/README.md) — [API](docs/api/regra-de-negocio.md), [cérebro](docs/cerebro-llm/regra-de-negocio.md), [chat texto](docs/chat-texto/regra-de-negocio.md), [CI](docs/ci/regra-de-negocio.md), [memória](docs/memoria-conversacional/regra-de-negocio.md), [rosto](docs/rosto-do-robo/regra-de-negocio.md), [spec](docs/spec/regra-de-negocio.md), [voz](docs/voz/regra-de-negocio.md). Padrões do projeto: [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md). Histórico detalhado: [docs/progresso.md](docs/progresso.md). Plano e decisão de cada task: [spec/](spec/task-spec-docs-vivas-006/plano.md) (skill `$spec`; a execução é `$rock-it`).
 
 ## Visão
 
@@ -157,7 +157,7 @@ Testes locais: `py -3.11 -m unittest discover -s tests -v`. Pull request para `m
 - **`POSTGRES_*` obrigatórias na subida.** Mesmo com `DATABASE_URL`, as três credenciais continuam exigidas; a URL só vence na montagem da conexão.
 - **Rosto no terminal.** O LCD no Raspberry Pi está stubado com TODO.
 - **Pasta por task.** Plano e decisão da task em `spec/task-{slug}-{NNN}/` na raiz (001, 002, …), congelados no tempo.
-- **Spec planeja, rock-it executa.** A spec grava plano, regra de negócio e arquitetura da task e para; código, testes e a documentação viva de `docs/` são do `/rock-it`.
+- **Spec planeja, rock-it executa.** As skills do Codex ficam em `.agents/skills/`. A `$spec` grava plano, regra de negócio e arquitetura da task e para; código, testes e a documentação viva de `docs/` são do `$rock-it`.
 - **`docs/` é a fonte viva.** Uma funcionalidade tem uma pasta só: feature que mexe no cérebro atualiza `docs/cerebro-llm/`, não cria pasta nova. Padrões do projeto num arquivo único.
 
 ## Próximo passo

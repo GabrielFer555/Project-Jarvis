@@ -6,7 +6,7 @@ A spec não entra no fluxo de áudio do robô. Ela produz o contrato da etapa e 
 
 ```
 solicitação → spec (plano + regra + arquitetura da task) → parar
-           → /rock-it → src/ + testes + docs/ + README + progresso
+           → $rock-it → src/ + testes + docs/ + README + progresso
 ```
 
 O fluxo do produto continua o mesmo:
@@ -17,15 +17,15 @@ microfone → STT → LLM (cérebro) → TTS → alto-falante
                  locomoção / sensores
 ```
 
-Novas peças caem em `src/agent`, `src/memory`, `src/hardware`, `src/vision` ou `src/robot`, cada uma validada isoladamente, como as etapas de TTS e STT — **depois** do `/rock-it`.
+Novas peças caem em `src/agent`, `src/memory`, `src/hardware`, `src/vision` ou `src/robot`, cada uma validada isoladamente, como as etapas de TTS e STT — **depois** do `$rock-it`.
 
 ## Componentes
 
 | Componente | Módulo | Responsabilidade |
 | --- | --- | --- |
-| Skill spec | `.cursor/skills/spec/SKILL.md` | Inventariar `docs/`, montar o plano, gravar a decisão e parar |
-| Templates de docs | `.cursor/skills/spec/reference.md` | Formato da regra, da arquitetura e das atualizações de `docs/` |
-| Skill rock-it | `.cursor/skills/rock-it/SKILL.md` | Executar o plano (código, testes, docs vivas) |
+| Skill spec | `.agents/skills/spec/SKILL.md` | Inventariar `docs/`, montar o plano, gravar a decisão e parar |
+| Templates de docs | `.agents/skills/spec/reference.md` | Formato da regra, da arquitetura e das atualizações de `docs/` |
+| Skill rock-it | `.agents/skills/rock-it/SKILL.md` | Executar o plano (código, testes, docs vivas) |
 | Contrato da spec | `docs/spec/` | Regra de negócio e arquitetura deste processo |
 | Padrões do projeto | `docs/padroes-de-implementacao.md` | Convenções, stack, comandos e decisões vigentes |
 | Índice de funcionalidades | `docs/README.md` | Mapa funcionalidade → documentação → código |
@@ -56,7 +56,7 @@ calcular NNN e gravar spec/task-{slug}-{NNN}/
         ├── dúvidas impeditivas? ──► parar e perguntar
         │
         ▼
-PARAR — pedir /rock-it
+PARAR — pedir $rock-it
         │
         ▼
 (rock-it) executar etapas + testes se necessário

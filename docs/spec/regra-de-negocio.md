@@ -18,7 +18,7 @@ Documentar a decisão é parte do planejamento. Mexer na documentação viva do 
 4. Classificar cada documentação: atualizar a funcionalidade mapeada, criar pasta para capacidade nova, ou não tocar. Na dúvida entre criar e atualizar, **atualizar**.
 5. Calcular o próximo `{NNN}` e gravar os três arquivos da pasta da task.
 6. Se houver **dúvida impeditiva**, parar e esperar resposta. Não inventar. Não pedir rock-it até o plano estar resolvido.
-7. Sem dúvida impeditiva: **parar**. Informar os caminhos, dizer qual doc de `docs/` será mexida na execução e pedir `/rock-it`.
+7. Sem dúvida impeditiva: **parar**. Informar os caminhos, dizer qual doc de `docs/` será mexida na execução e pedir `$rock-it`.
 
 A spec não edita `src/`, `tests/`, `README.md`, `docs/progresso.md` nem qualquer arquivo de `docs/`.
 

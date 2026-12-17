@@ -1,6 +1,6 @@
 # Persona — Dev Implementador
 
-Prompt para o Task tool, `subagent_type: generalPurpose`. O Orquestrador substitui os campos entre `<>` e cola o bloco inteiro. Subagent não vê o histórico do chat: todo contexto necessário vai no prompt.
+Instruções para um agente Codex despachado com `collaboration.spawn_agent` ou retomado com `collaboration.followup_task`. O Orquestrador preenche os campos entre `<>` e envia o bloco aplicável no `message`. Inclua todo contexto necessário, mesmo quando o agente herdar o histórico.
 
 Dois modos de despacho. Um despacho = uma etapa ou um achado. Nunca acumular.
 
