@@ -22,7 +22,7 @@ Nada fora de `src/memory/` toca SQLAlchemy. O resto do projeto vê funções que
 | --- | --- | --- |
 | Variáveis de ambiente | `.env` / `.env.example` | Fonte única: `GROQ_*`, `POSTGRES_*`, `DATABASE_URL` e `SESSION_IDLE_MINUTES` |
 | Settings | `src/agent/settings.py` | Validar as obrigatórias (fail-closed) e resolver as opcionais com default; guarda as partes, não monta URL |
-| Banco de desenvolvimento | `docker-compose.yml` | Postgres em contêiner, credenciais interpoladas do `.env`, volume nomeado, porta em `127.0.0.1`, healthcheck |
+| Banco de desenvolvimento | serviço `postgres` em `docker-compose.yml` | Postgres exclusivo da memória, credenciais `POSTGRES_*` do `.env`, volume `jarvis-pgdata`, porta em `127.0.0.1` e healthcheck |
 | Modelos | `src/memory/models.py` | `Base`, `ChatSession`, `Message` e `Reasoning` em SQLAlchemy 2.0 declarativo |
 | Engine e verificações | `src/memory/db.py` | `Engine`, `sessionmaker`, revisão Alembic na subida e `ping()` de conexão sob demanda |
 | Migrações | `alembic/`, `alembic.ini` | Histórico versionado do esquema, gerado por autogenerate a partir de `Base.metadata` |
@@ -224,7 +224,7 @@ select(ChatSession.id).where(
 
 ## Infraestrutura de desenvolvimento
 
-`docker-compose.yml` na raiz sobe o Postgres, para o repositório não exigir o banco instalado na máquina:
+`docker-compose.yml` na raiz contém o serviço `postgres` da memória, para o repositório não exigir o banco instalado na máquina. O arquivo também sobe a stack Langfuse, com `langfuse-postgres`, credenciais e volume `langfuse-pgdata` próprios, além de ClickHouse, Redis e MinIO. Esses serviços não usam o banco da memória. O trecho abaixo descreve só o serviço `postgres` do Jarvis:
 
 ```yaml
 services:
@@ -253,7 +253,7 @@ volumes:
 O Compose v2 carrega sozinho o `.env` da raiz — o mesmo arquivo que `load_dotenv(ROOT / ".env")` já usa.
 
 - `${VAR:?mensagem}` aborta o `docker compose` quando a variável falta.
-- `env_file: .env` seria errado: injetaria `GROQ_API_KEY` no contêiner. `environment:` entrega só as três que o Postgres precisa.
+- `env_file: .env` seria errado: injetaria `GROQ_API_KEY` no contêiner. No serviço `postgres`, `environment:` entrega só as três `POSTGRES_*` de que ele precisa.
 - `$$POSTGRES_USER` no healthcheck escapa a interpolação do Compose.
 
 Sequência de subida: `docker compose up -d --wait`, depois `alembic upgrade head`, depois `py -3.11 src/main.py`.
@@ -265,7 +265,7 @@ Sequência de subida: `docker compose up -d --wait`, depois `alembic upgrade hea
 - Groq (cérebro: `GROQ_MODEL`)
 - Postgres, via `sqlalchemy>=2.0` (ORM declarativo) e `psycopg[binary]` (driver)
 - `alembic` — migrações versionadas
-- Docker com Compose v2 — só para subir o Postgres em desenvolvimento
+- Docker com Compose v2 — sobe o Postgres da memória e a stack Langfuse no mesmo arquivo
 - `python-dotenv`
 
 ## Decisões

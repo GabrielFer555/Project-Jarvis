@@ -15,7 +15,7 @@ A skill `spec` respeita estes padrões ao montar o plano. A skill `rock-it` lê 
 - Fail-closed na subida: credencial ou arquivo obrigatório ausente levanta `RuntimeError` antes do loop começar.
 - Identidade e guardrails da LLM ficam em markdown (`src/agent/instructions.md`), não em string no Python.
 - Backend de hardware em classe separada; o loop conhece só a abstração (ex.: `RobotFace` / `create_face()`).
-- Postgres de desenvolvimento sobe por `docker-compose.yml` na raiz; não é instalado na máquina.
+- O `docker-compose.yml` da raiz sobe o Postgres de desenvolvimento e a stack Langfuse self-hosted; o banco da memória não é instalado na máquina e não é reutilizado pelo Langfuse.
 
 ## Stack obrigatória
 
@@ -30,6 +30,7 @@ A skill `spec` respeita estes padrões ao montar o plano. A skill `rock-it` lê 
 | Acesso a dados | SQLAlchemy 2.0 ORM + Alembic |
 | Banco | Postgres (sessões e mensagens; vetores na task do RAG) |
 | HTTP local | stdlib `http.server` para a API atual; sem framework web |
+| Observabilidade | Langfuse self-hosted (`langfuse` SDK, callback LangChain e stack no Docker Compose) |
 
 O Hugging Face Hub é fonte de artefatos STT/TTS, **não** provedor do cérebro.
 
@@ -124,3 +125,5 @@ O mesmo `unittest discover` em `tests/` roda no GitHub Actions em pull request p
 | CI em PR para `main` e `develop` | O mesmo gate compileall + unittest vale no GitHub, não só na máquina |
 | `unittest-xml-reporting` só no runner | Relatório XML é necessidade do CI, não do robô em runtime; pytest continua fora |
 | `test-results/` no `.gitignore` | XML gerado localmente ou copiado do runner não é versionado |
+| Langfuse self-hosted no Compose | Traces ficam na stack local, com Postgres e volumes próprios, sem Langfuse Cloud |
+| `langfuse` em `requirements.txt` | SDK permitido para o trace por turno e o callback LangChain |

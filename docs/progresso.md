@@ -281,12 +281,22 @@ Documentação viva em `docs/ci/`. Decisão da task em `spec/task-pipeline-githu
 
 1. **Install dependencies vermelho no GitHub.** `requirements.txt` estava em UTF-16 LE (bytes nulos entre as letras). O pip do Ubuntu lê UTF-8 e falhou com `Invalid requirement: 'p\x00i\x00p\x00e\x00r\x00-\x00t\x00t\x00s\x00'`. No Windows o pip aceita o arquivo; o CI não. O conteúdo dos pacotes não mudou: o arquivo foi regravado em UTF-8.
 
+## 2026-12-16
+
+### Observabilidade Langfuse por sessão
+
+O Compose da raiz passou a subir o Langfuse self-hosted com web, worker, Postgres próprio, ClickHouse, Redis e MinIO, além do Postgres do Jarvis. A UI publica somente `127.0.0.1:3000`; os serviços de apoio não publicam portas no host. O headless init cria organização, projeto, usuário e chaves. O `langfuse-web` usa `HOSTNAME=0.0.0.0` para o healthcheck interno em `/api/public/ready` responder. A subida real com `.env.example` passou em `docker compose up -d --wait`, incluindo o Postgres Jarvis saudável, e o endpoint de projetos autenticado respondeu HTTP 200.
+
+`src/agent/observability.py` inicializa o SDK, valida o serviço e cria um trace `jarvis.turn` por turno com `session_id` igual ao UUID da sessão Postgres. O callback LangChain registra a geração da Groq; o span `decisao` mostra pensamento, tools oferecidas (sempre vazio), `tool_calls`, `considerou_tools` e fala. Há `flush()` após cada turno. Falha de Groq marca o trace e preserva a exceção original; falha de envio ou finalização após uma resposta pronta aparece no terminal e preserva o `Reply`. O `GET /health`, a memória e a fala não mudaram de contrato.
+
+O review técnico identificou e corrigiu a propagação do `session_id` antes da criação do root e dois casos de finalização de trace: preservar a resposta pronta e preservar a exceção da Groq sob falhas simultâneas. QA aprovou RF1–RF11 e os seis cenários Gherkin. Gate final: `compileall` concluído e 79 testes `unittest` aprovados. Documentação viva criada em `docs/observabilidade/` e atualizada para cérebro, memória e padrões; decisão registrada em `spec/task-observabilidade-langfuse-014/`.
+
 ## Estado atual
 
-Feito: TTS offline (EN/PT), STT com Whisper, wake word "Jarvis", janela de conversa por voz após o TTS (`CONVERSATION_WINDOW_SECONDS`, timeout só de silêncio; take curta zera o relógio só na janela), LLM via LangChain/Groq (`ChatGroq`, sem tools), credenciais `GROQ_API_KEY` / `GROQ_MODEL`, instruções e guardrails do cérebro em `src/agent/instructions.md` (não no Python), loop ouvir → pensar → falar → janela, rosto mock no terminal (Listening durante a janela), chat por texto (`--text`) e debug no Cursor (Python 3.11 + F5), memória conversacional por sessão em Postgres (SQLAlchemy + Alembic; `docker-compose.yml` para o banco de desenvolvimento), API HTTP local com healthcheck agregado de Postgres e Groq, raciocínio da Groq visível no `--text` e gravado em `reasonings`, e pipeline CI no GitHub Actions (PR para `main`/`develop`: build + unittest + artifact XML). Processo de task com documentação viva em `docs/` e decisão registrada por task em `spec/`.
+Feito: TTS offline (EN/PT), STT com Whisper, wake word "Jarvis", janela de conversa por voz após o TTS (`CONVERSATION_WINDOW_SECONDS`, timeout só de silêncio; take curta zera o relógio só na janela), LLM via LangChain/Groq (`ChatGroq`, sem tools), credenciais `GROQ_API_KEY` / `GROQ_MODEL`, instruções e guardrails do cérebro em `src/agent/instructions.md` (não no Python), loop ouvir → pensar → falar → janela, rosto mock no terminal (Listening durante a janela), chat por texto (`--text`) e debug no Cursor (Python 3.11 + F5), memória conversacional por sessão em Postgres (SQLAlchemy + Alembic; `docker-compose.yml` para o banco de desenvolvimento), observabilidade Langfuse self-hosted com trace por turno e `session_id` da memória, API HTTP local com healthcheck agregado de Postgres e Groq, raciocínio da Groq visível no `--text` e gravado em `reasonings`, e pipeline CI no GitHub Actions (PR para `main`/`develop`: build + unittest + artifact XML). Processo de task com documentação viva em `docs/` e decisão registrada por task em `spec/`.
 
 Pendente: locomoção, LCD no Raspberry Pi, memória vetorial (RAG).
 
 ## Próximo passo
 
-Locomoção e implementação do LCD (`RaspberryLcdFace`).
+Com a observabilidade por sessão entregue, seguir para locomoção e implementação do LCD (`RaspberryLcdFace`).

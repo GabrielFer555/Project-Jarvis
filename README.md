@@ -4,7 +4,7 @@ Robô conversacional que anda e usa uma LLM como cérebro de operações.
 
 O objetivo é um assistente físico: escuta, pensa, fala e se move. Cada etapa é construída e validada isoladamente antes de entrar no loop principal.
 
-Mapa das funcionalidades: [docs/](docs/README.md) — [API](docs/api/regra-de-negocio.md), [cérebro](docs/cerebro-llm/regra-de-negocio.md), [chat texto](docs/chat-texto/regra-de-negocio.md), [CI](docs/ci/regra-de-negocio.md), [memória](docs/memoria-conversacional/regra-de-negocio.md), [rosto](docs/rosto-do-robo/regra-de-negocio.md), [spec](docs/spec/regra-de-negocio.md), [voz](docs/voz/regra-de-negocio.md). Padrões do projeto: [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md). Histórico detalhado: [docs/progresso.md](docs/progresso.md). Plano e decisão de cada task: [spec/](spec/task-spec-docs-vivas-006/plano.md) (skill `$spec`; a execução é `$rock-it`).
+Mapa das funcionalidades: [docs/](docs/README.md) — [API](docs/api/regra-de-negocio.md), [cérebro](docs/cerebro-llm/regra-de-negocio.md), [chat texto](docs/chat-texto/regra-de-negocio.md), [CI](docs/ci/regra-de-negocio.md), [memória](docs/memoria-conversacional/regra-de-negocio.md), [observabilidade](docs/observabilidade/regra-de-negocio.md), [rosto](docs/rosto-do-robo/regra-de-negocio.md), [spec](docs/spec/regra-de-negocio.md), [voz](docs/voz/regra-de-negocio.md). Padrões do projeto: [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md). Histórico detalhado: [docs/progresso.md](docs/progresso.md). Plano e decisão de cada task: [spec/](spec/task-spec-docs-vivas-006/plano.md) (skill `$spec`; a execução é `$rock-it`).
 
 ## Visão
 
@@ -26,8 +26,9 @@ project-jarvis/
 ├── src/
 │   ├── main.py                 # ponto de entrada (conversa)
 │   ├── agent/
-│   │   ├── settings.py         # .env (GROQ_*, POSTGRES_*, sessão, API_PORT e janela de voz)
+│   │   ├── settings.py         # .env (Groq, Postgres, Langfuse, sessão, API_PORT e janela)
 │   │   ├── brain.py            # LLM LangChain ChatGroq + histórico da sessão
+│   │   ├── observability.py    # trace Langfuse por turno e sessão
 │   │   ├── instructions.md     # identidade e guardrails (não no Python)
 │   │   └── text_chat.py        # chat por texto; sair encerra a sessão
 │   ├── api/                     # HTTP local e GET /health
@@ -60,13 +61,14 @@ project-jarvis/
 │   ├── cerebro-llm/
 │   ├── chat-texto/
 │   ├── memoria-conversacional/
+│   ├── observabilidade/
 │   ├── rosto-do-robo/
 │   └── voz/
 ├── spec/
 │   └── task-{slug}-{NNN}/      # plano + decisão da task (001, 002, …)
 ├── alembic/                    # migrações do esquema
 ├── alembic.ini
-├── docker-compose.yml          # Postgres de desenvolvimento
+├── docker-compose.yml          # Postgres Jarvis + Langfuse self-hosted
 ├── .vscode/
 │   └── launch.json             # debug no Cursor: chat texto e voz
 ├── .env.example
@@ -84,6 +86,7 @@ project-jarvis/
 | 4. Loop conversacional | Feito | Ouvir → pensar → falar, com estados do rosto |
 | Chat texto (debug) | Feito | `--text` no terminal; F5 no Cursor (Python 3.11) |
 | Memória conversacional | Feito | Sessão em Postgres; histórico no prompt; Alembic + docker-compose |
+| Observabilidade Langfuse | Feito | Trace `jarvis.turn` por turno, agrupado pelo UUID da sessão Postgres |
 | API HTTP / healthcheck | Feito | `GET /health` local agrega Postgres e Groq |
 | Raciocínio Groq | Feito | `generate_reply` devolve `Reply`; `--text` mostra o raciocínio; tabela `reasonings` |
 | Janela de conversa por voz | Feito | Depois do TTS, escuta sem wake word (`CONVERSATION_WINDOW_SECONDS`, default 15s de silêncio) |
@@ -101,6 +104,7 @@ Depois da wake word **Jarvis**, o microfone captura a frase, o Whisper transcrev
 - `run_listen()` — loop: acordar → ouvir → pensar → falar (`spoken` só) → janela pós-TTS (sem wake word)
 - `run_text_chat(language="pt")` — chat por texto no terminal (`--text`), sem microfone, Whisper ou Piper; se houver raciocínio, imprime o bloco `Raciocínio:` antes da linha do Jarvis; `sair` / `quit` / `exit` encerram a sessão ativa
 - Sessão em Postgres: uma ativa por vez, expira por inatividade (`SESSION_IDLE_MINUTES`, default 10); voz e texto compartilham; raciocínio da assistant em `reasonings` (1:1 opcional)
+- Cada turno de voz ou texto emite um trace `jarvis.turn` no Langfuse, agrupado pela sessão Postgres. O callback registra a geração da Groq e o span `decisao` registra raciocínio e `tool_calls`; nenhuma tool é oferecida ao cérebro. O cliente faz `flush()` por turno, e uma falha de envio depois da resposta não apaga a fala.
 - `GET /health` em `127.0.0.1:API_PORT` — 200 somente quando Postgres e Groq estão disponíveis; caso contrário, 503 com o estado de cada dependência
 - Rosto: Sleeping → Listening → Thinking → Answering → Listening (janela) → Sleeping (mock no terminal; só no loop de voz)
 
@@ -115,8 +119,8 @@ Vozes:
 
 Use **Python 3.11**. Neste repositório, `py` (sem versão) aponta para o 3.14, que não tem as dependências.
 
-1. Copie `.env.example` para `.env` e preencha `GROQ_API_KEY` (token em [console.groq.com/keys](https://console.groq.com/keys)) e as obrigatórias do Postgres (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`). Ajuste `GROQ_MODEL` se quiser outro modelo da Groq. Opcionais: `POSTGRES_HOST`, `POSTGRES_PORT`, `SESSION_IDLE_MINUTES` (default 10), `API_PORT` (default 8080), `CONVERSATION_WINDOW_SECONDS` (default 15; segundos de silêncio da janela de voz) e `DATABASE_URL` (vence só a montagem da URL; as três `POSTGRES_*` continuam obrigatórias na subida).
-2. Instale as dependências, suba o Postgres, aplique as migrações e rode — nessa ordem:
+1. Copie `.env.example` para `.env` e preencha `GROQ_API_KEY` (token em [console.groq.com/keys](https://console.groq.com/keys)), as obrigatórias do Postgres (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`) e os segredos do Langfuse (`NEXTAUTH_SECRET`, `SALT`, `ENCRYPTION_KEY`, `LANGFUSE_POSTGRES_PASSWORD`, `CLICKHOUSE_PASSWORD`, `REDIS_AUTH`, `MINIO_ROOT_PASSWORD`, `LANGFUSE_INIT_USER_PASSWORD`). Mantenha `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` iguais a `LANGFUSE_INIT_PROJECT_PUBLIC_KEY` e `LANGFUSE_INIT_PROJECT_SECRET_KEY`, respectivamente; `LANGFUSE_BASE_URL` é obrigatória e `ENCRYPTION_KEY` exige 64 caracteres hexadecimais. Ajuste `GROQ_MODEL` se quiser outro modelo da Groq. Opcionais: `POSTGRES_HOST`, `POSTGRES_PORT`, `SESSION_IDLE_MINUTES` (default 10), `API_PORT` (default 8080), `CONVERSATION_WINDOW_SECONDS` (default 15; segundos de silêncio da janela de voz) e `DATABASE_URL` (vence só a montagem da URL; as três `POSTGRES_*` continuam obrigatórias na subida).
+2. Instale as dependências, suba o Postgres e o Langfuse, aplique as migrações do Jarvis e rode — nessa ordem:
 
 ```powershell
 py -3.11 -m pip install -r requirements.txt
@@ -126,6 +130,8 @@ py -3.11 src/main.py
 py -3.11 src/main.py --text
 py -3.11 src/main.py --text --lang en
 ```
+
+Depois de `docker compose up -d --wait`, a UI do Langfuse fica em `http://127.0.0.1:3000`. O headless init cria a organização, o projeto, o usuário e as chaves definidos no `.env`.
 
 Em outro terminal, consulte o healthcheck:
 
@@ -139,7 +145,7 @@ Para depurar no Cursor: **Python: Select Interpreter** → Python 3.11, depois F
 
 O cérebro lê `src/agent/instructions.md` na subida. Arquivo ausente ou vazio aborta com `RuntimeError` e a LLM não é chamada. Tom, limites e recusas mudam só nesse markdown.
 
-Dependências: `piper-tts`, `sounddevice`, `numpy`, `faster-whisper`, `python-dotenv`, `langchain-core`, `langchain-groq`, `sqlalchemy>=2.0`, `alembic`, `psycopg[binary]`. Docker com Compose v2 para o Postgres de desenvolvimento.
+Dependências: `piper-tts`, `sounddevice`, `numpy`, `faster-whisper`, `python-dotenv`, `langchain-core`, `langchain-groq`, `langfuse`, `sqlalchemy>=2.0`, `alembic`, `psycopg[binary]`. Docker com Compose v2 para o Postgres de desenvolvimento e o Langfuse self-hosted.
 
 Testes locais: `py -3.11 -m unittest discover -s tests -v`. Pull request para `main` ou `develop` dispara o workflow `.github/workflows/ci.yml`: build (`compileall`), unittest e artifact XML. `test-results/` está no `.gitignore`.
 
@@ -151,6 +157,7 @@ Testes locais: `py -3.11 -m unittest discover -s tests -v`. Pull request para `m
 - **`output.wav` é gerado.** Está no `.gitignore`.
 - **LLM remota, sem tools.** A chave e o modelo ficam no `.env`; o loop chama `generate_reply` e fala só `Reply.spoken`.
 - **Memória em Postgres.** Sessões, mensagens e raciocínios via SQLAlchemy + Alembic; o banco de desenvolvimento sobe por `docker-compose.yml`, não é instalado na máquina.
+- **Langfuse self-hosted separado.** A stack no mesmo Compose tem Postgres e volumes próprios; o UUID de sessão da memória agrupa os traces. Sem Langfuse acessível e chaves válidas, o loop não inicia.
 - **Raciocínio da Groq.** `include_reasoning` no `ChatGroq`; o `--text` mostra o raciocínio do turno; a tabela `reasonings` grava 1:1 com a mensagem `assistant` quando a Groq mandar.
 - **API HTTP local.** `src/api/` usa `http.server` da stdlib; `GET /health` agrega os pings de Postgres e Groq em `127.0.0.1:API_PORT`.
 - **Janela de conversa por voz.** Depois do TTS o microfone escuta sem wake word; `CONVERSATION_WINDOW_SECONDS` (default 15) conta só silêncio. Take curta zera o relógio somente na janela (`reset_start_timeout_on_short`).
@@ -162,7 +169,7 @@ Testes locais: `py -3.11 -m unittest discover -s tests -v`. Pull request para `m
 
 ## Próximo passo
 
-Locomoção e, no hardware, desenhar os quatro estados do rosto no LCD.
+Com observabilidade por sessão entregue, seguir para locomoção e, no hardware, desenhar os quatro estados do rosto no LCD.
 
 ## Licença
 

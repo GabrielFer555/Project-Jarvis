@@ -13,25 +13,87 @@ _POSTGRES = {
     "POSTGRES_PASSWORD": "jarvis",
     "POSTGRES_DB": "jarvis",
 }
+_LANGFUSE = {
+    "LANGFUSE_PUBLIC_KEY": "pk-lf-test",
+    "LANGFUSE_SECRET_KEY": "sk-lf-test",
+    "LANGFUSE_BASE_URL": "http://127.0.0.1:3000",
+    "LANGFUSE_INIT_PROJECT_PUBLIC_KEY": "pk-lf-test",
+    "LANGFUSE_INIT_PROJECT_SECRET_KEY": "sk-lf-test",
+    "ENCRYPTION_KEY": "0123456789abcdef" * 4,
+}
+_REQUIRED = {**_POSTGRES, **_LANGFUSE}
 
 
 class SettingsTests(unittest.TestCase):
+    def test_missing_langfuse_values_raise_with_variable_name(self) -> None:
+        for name in _LANGFUSE:
+            with self.subTest(name=name):
+                env = {
+                    **_REQUIRED,
+                    "GROQ_API_KEY": "gsk_test",
+                    "GROQ_MODEL": "openai/gpt-oss-20b",
+                }
+                env.pop(name)
+                with patch("agent.settings.load_dotenv"), patch.dict(
+                    os.environ, env, clear=True
+                ):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        load_settings()
+                self.assertIn(name, str(ctx.exception))
+
+    def test_encryption_key_requires_64_hex_characters(self) -> None:
+        for value in ("a" * 63, "g" * 64):
+            with self.subTest(value=value):
+                env = {
+                    **_REQUIRED,
+                    "GROQ_API_KEY": "gsk_test",
+                    "GROQ_MODEL": "openai/gpt-oss-20b",
+                    "ENCRYPTION_KEY": value,
+                }
+                with patch("agent.settings.load_dotenv"), patch.dict(
+                    os.environ, env, clear=True
+                ):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        load_settings()
+                self.assertIn("ENCRYPTION_KEY", str(ctx.exception))
+                self.assertIn(value, str(ctx.exception))
+
+    def test_sdk_keys_must_match_headless_init_keys(self) -> None:
+        for sdk_name, init_name in (
+            ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_INIT_PROJECT_PUBLIC_KEY"),
+            ("LANGFUSE_SECRET_KEY", "LANGFUSE_INIT_PROJECT_SECRET_KEY"),
+        ):
+            with self.subTest(sdk_name=sdk_name):
+                env = {
+                    **_REQUIRED,
+                    "GROQ_API_KEY": "gsk_test",
+                    "GROQ_MODEL": "openai/gpt-oss-20b",
+                    sdk_name: "different-key",
+                }
+                with patch("agent.settings.load_dotenv"), patch.dict(
+                    os.environ, env, clear=True
+                ):
+                    with self.assertRaises(RuntimeError) as ctx:
+                        load_settings()
+                self.assertIn(sdk_name, str(ctx.exception))
+                self.assertIn(init_name, str(ctx.exception))
+
     def test_missing_token_raises(self) -> None:
-        env = {**_POSTGRES, "GROQ_API_KEY": "", "GROQ_MODEL": "openai/gpt-oss-20b"}
+        env = {**_REQUIRED, "GROQ_API_KEY": "", "GROQ_MODEL": "openai/gpt-oss-20b"}
         with patch("agent.settings.load_dotenv"), patch.dict(os.environ, env, clear=True):
             with self.assertRaises(RuntimeError) as ctx:
                 load_settings()
         self.assertIn("GROQ_API_KEY", str(ctx.exception))
 
     def test_missing_model_raises(self) -> None:
-        env = {**_POSTGRES, "GROQ_API_KEY": "gsk_test", "GROQ_MODEL": ""}
+        env = {**_REQUIRED, "GROQ_API_KEY": "gsk_test", "GROQ_MODEL": ""}
         with patch("agent.settings.load_dotenv"), patch.dict(os.environ, env, clear=True):
             with self.assertRaises(RuntimeError) as ctx:
                 load_settings()
         self.assertIn("GROQ_MODEL", str(ctx.exception))
 
     def test_loads_token_and_model(self) -> None:
-        env = {**_POSTGRES, "GROQ_API_KEY": "gsk_test", "GROQ_MODEL": "openai/gpt-oss-20b"}
+        env = {**_REQUIRED, "GROQ_API_KEY": "gsk_test", "GROQ_MODEL": "openai/gpt-oss-20b"}
         with patch("agent.settings.load_dotenv"), patch.dict(os.environ, env, clear=True):
             settings = load_settings()
         self.assertEqual(settings.token, "gsk_test")
@@ -50,7 +112,7 @@ class SettingsTests(unittest.TestCase):
         for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
             with self.subTest(name=name):
                 env = {
-                    **_POSTGRES,
+                    **_REQUIRED,
                     "GROQ_API_KEY": "gsk_test",
                     "GROQ_MODEL": "openai/gpt-oss-20b",
                     name: "",
@@ -77,7 +139,7 @@ class SettingsTests(unittest.TestCase):
         for name, value in cases:
             with self.subTest(name=name, value=value):
                 env = {
-                    **_POSTGRES,
+                    **_REQUIRED,
                     "GROQ_API_KEY": "gsk_test",
                     "GROQ_MODEL": "openai/gpt-oss-20b",
                     name: value,
@@ -93,7 +155,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_conversation_window_seconds_defaults_to_15_when_absent(self) -> None:
         env = {
-            **_POSTGRES,
+            **_REQUIRED,
             "GROQ_API_KEY": "gsk_test",
             "GROQ_MODEL": "openai/gpt-oss-20b",
         }
@@ -105,7 +167,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_conversation_window_seconds_custom_positive(self) -> None:
         env = {
-            **_POSTGRES,
+            **_REQUIRED,
             "GROQ_API_KEY": "gsk_test",
             "GROQ_MODEL": "openai/gpt-oss-20b",
             "CONVERSATION_WINDOW_SECONDS": "20",
@@ -118,7 +180,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_api_port_defaults_to_8080_when_absent(self) -> None:
         env = {
-            **_POSTGRES,
+            **_REQUIRED,
             "GROQ_API_KEY": "gsk_test",
             "GROQ_MODEL": "openai/gpt-oss-20b",
         }
@@ -132,7 +194,7 @@ class SettingsTests(unittest.TestCase):
         for value in ("abc", "0"):
             with self.subTest(value=value):
                 env = {
-                    **_POSTGRES,
+                    **_REQUIRED,
                     "GROQ_API_KEY": "gsk_test",
                     "GROQ_MODEL": "openai/gpt-oss-20b",
                     "API_PORT": value,

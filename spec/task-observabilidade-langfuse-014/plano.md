@@ -4,7 +4,7 @@
 
 - **Branch base:** feat/created-ci
 - **Modo de execução:** non stop
-- **Progresso:** 0/4 etapas
+- **Progresso:** 4/4 etapas
 
 ## Descrição breve da tarefa
 
@@ -40,7 +40,7 @@ A regra de negócio de `docs/memoria-conversacional/regra-de-negocio.md` não mu
 
 ## Implementação técnica
 
-### Etapa 1 — Compose e contrato de ambiente
+### Etapa 1 — Compose e contrato de ambiente [Concluído]
 
 Estender `docker-compose.yml`. Não criar um segundo arquivo de Compose.
 
@@ -61,7 +61,7 @@ Testes que chamam `load_settings()` com `clear=True` (`tests/test_settings.py`) 
 
 Se o contêiner do ClickHouse não sobe no Docker Desktop por causa da diretiva `user:` do compose oficial, remover só essa diretiva, manter o resto, e anotar o desvio na `arquitetura.md` desta pasta.
 
-### Etapa 2 — Trace por turno
+### Etapa 2 — Trace por turno [Concluído]
 
 Novo módulo `src/agent/observability.py`:
 
@@ -79,7 +79,7 @@ Novo módulo `src/agent/observability.py`:
 
 Não criar tools, não chamar `bind_tools`, não alterar `instructions.md`.
 
-### Etapa 3 — Testes
+### Etapa 3 — Testes [Concluído]
 
 Sem rede e sem Docker. Cliente Langfuse e HTTP de `ping_langfuse` mockados.
 
@@ -99,7 +99,7 @@ Novo `tests/test_observability.py` (ou casos em `tests/test_brain.py` se o mock 
 
 O `CallbackHandler` entra no `invoke` via `config["callbacks"]`. Assert nisso, não só no span manual.
 
-### Etapa 4 — documentação
+### Etapa 4 — documentação [Concluído]
 
 - `docs/observabilidade/regra-de-negocio.md`: criar com o comportamento dos RF1–RF11 (sessão, trace, decisão de tools, fail-closed na subida, fala preservada se o envio falhar).
 - `docs/observabilidade/arquitetura.md`: criar com componentes, fluxo, contratos (env e o formato do span `decisao`) e a decisão de stack separada do Postgres do Jarvis.
@@ -175,15 +175,15 @@ Nenhuma.
 
 ## Documentação
 
-- [ ] README.md — estrutura com `src/agent/observability.py`; Como rodar com a UI em `http://127.0.0.1:3000` e as variáveis novas; "O que já funciona"; tabela de Progresso; Decisões; Próximo passo
-- [ ] docs/progresso.md — seção datada; Estado atual e Próximo passo
-- [ ] docs/observabilidade/regra-de-negocio.md — criar: trace por turno, sessão Postgres como `session_id`, decisão de tools, fail-closed na subida, fala preservada se o envio falhar
-- [ ] docs/observabilidade/arquitetura.md — criar: serviços no Compose, módulo `src/agent/observability.py`, contratos de env e do span `decisao`
-- [ ] docs/README.md — linha Observabilidade no índice, código `src/agent/observability.py`
-- [ ] docs/cerebro-llm/regra-de-negocio.md — atualizar: subida exige Langfuse; cada turno emite trace; tools continuam de fora
-- [ ] docs/cerebro-llm/arquitetura.md — atualizar: componente de observabilidade, fluxo do trace e do `ping_langfuse`
-- [ ] docs/memoria-conversacional/arquitetura.md — atualizar: Compose também hospeda Langfuse com banco e volume próprios; serviço `postgres` segue só da memória
-- [ ] docs/padroes-de-implementacao.md — atualizar: stack ganha Langfuse self-hosted; Compose deixa de ser só o Postgres; decisão de não usar Cloud
+- [x] README.md — estrutura com `src/agent/observability.py`; Como rodar com a UI em `http://127.0.0.1:3000` e as variáveis novas; "O que já funciona"; tabela de Progresso; Decisões; Próximo passo
+- [x] docs/progresso.md — seção datada; Estado atual e Próximo passo
+- [x] docs/observabilidade/regra-de-negocio.md — criar: trace por turno, sessão Postgres como `session_id`, decisão de tools, fail-closed na subida, fala preservada se o envio falhar
+- [x] docs/observabilidade/arquitetura.md — criar: serviços no Compose, módulo `src/agent/observability.py`, contratos de env e do span `decisao`
+- [x] docs/README.md — linha Observabilidade no índice, código `src/agent/observability.py`
+- [x] docs/cerebro-llm/regra-de-negocio.md — atualizar: subida exige Langfuse; cada turno emite trace; tools continuam de fora
+- [x] docs/cerebro-llm/arquitetura.md — atualizar: componente de observabilidade, fluxo do trace e do `ping_langfuse`
+- [x] docs/memoria-conversacional/arquitetura.md — atualizar: Compose também hospeda Langfuse com banco e volume próprios; serviço `postgres` segue só da memória
+- [x] docs/padroes-de-implementacao.md — atualizar: stack ganha Langfuse self-hosted; Compose deixa de ser só o Postgres; decisão de não usar Cloud
 - [x] spec/task-observabilidade-langfuse-014/regra-de-negocio.md — gravado pela spec
 - [x] spec/task-observabilidade-langfuse-014/arquitetura.md — gravado pela spec
 

@@ -114,6 +114,8 @@ Imagens: `docker.langfuse.com/langfuse/langfuse:4` e `docker.langfuse.com/langfu
 
 Portas no host: só `127.0.0.1:3000` para o `langfuse-web`, além da porta que o Postgres do Jarvis já publica. `LANGFUSE_INIT_*` no Compose sem aspas duplas.
 
+Desvio identificado na validação real: o `langfuse-web` precisou de `HOSTNAME: 0.0.0.0` no ambiente. Sem essa variável, a imagem 4.99.0 escutava apenas no hostname do contêiner; o endpoint público respondia no host, mas o healthcheck interno em `http://localhost:3000/api/public/ready` recebia `ECONNREFUSED`. Com o bind corrigido, `docker compose up -d --wait` terminou com o web e o Postgres do Jarvis saudáveis.
+
 ## Dados
 
 Traces, observações e a UI ficam na stack do Langfuse (Postgres próprio para o OLTP, ClickHouse para os traces, Redis para fila, MinIO para eventos). Nada disso entra nas tabelas `sessions`, `messages` ou `reasonings`. Não há migração Alembic nesta task.
@@ -123,7 +125,7 @@ Volumes nomeados novos: `langfuse-pgdata` e os volumes de ClickHouse, Redis e Mi
 ## Dependências
 
 - Python 3.11
-- `langfuse` >= 3 (`get_client`, `propagate_attributes`, `langfuse.langchain.CallbackHandler`)
+- `langfuse` >= 3 e < 6 (`get_client`, `propagate_attributes`, `langfuse.langchain.CallbackHandler`); execução validada com SDK 5.3.0 e servidor 4.99.0
 - LangChain (`langchain-core`, `langchain-groq`) — o callback observa o `invoke` que já existe
 - Groq (cérebro: `GROQ_MODEL`)
 - Postgres do Jarvis, inalterado, para o UUID da sessão
