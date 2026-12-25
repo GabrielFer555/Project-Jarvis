@@ -17,7 +17,7 @@ PR (base: main | develop)
 
 | Componente | Módulo | Responsabilidade |
 | --- | --- | --- |
-| Workflow | `.github/workflows/ci.yml` | Trigger, job único, ordem dos passos |
+| Workflow | `.github/workflows/ci.yml` | Trigger, jobs Python e C++, ordem dos passos |
 | Runner | `ubuntu-latest` | Python 3.11, apt `libportaudio2` |
 | Build | `python -m compileall src` | Mesmo critério local; sem empacotar |
 | Testes | `python -m xmlrunner discover -s tests -v -o test-results` | unittest do repo + XML JUnit |
@@ -90,7 +90,7 @@ O formato do XML é o JUnit que o `xmlrunner` grava (arquivos `TEST-*.xml` em `t
 
 ## Dados
 
-Nenhum banco, vetor ou cache. O único artefato persistido no GitHub é o ZIP do XML, com a retenção padrão do Actions.
+Nenhum banco, vetor ou cache. O artefato publicado no GitHub é o ZIP do XML, com a retenção padrão do Actions.
 
 `test-results/` no working tree do runner (e, se alguém rodar xmlrunner local, na máquina) não é fonte de verdade do produto.
 
@@ -108,7 +108,7 @@ Não entra: pytest, framework web, Postgres no runner, Hugging Face Hub no job (
 
 | Decisão | Motivo |
 | --- | --- |
-| Um job com passos em sequência | Build, testes e XML compartilham o mesmo ambiente; três jobs só atrasariam |
+| Job Python com passos em sequência | Build, testes e XML compartilham ambiente; C++ tem job independente |
 | Trigger só em PR para `main` e `develop`, com `synchronize` | Pedido do PR dirigido a essas branches; commits novos precisam revalidar |
 | `compileall` como build | Já é o build do repo (Python puro) |
 | `xmlrunner` em vez de pytest `--junitxml` | pytest não é dependência; unittest é o runner vigente |
@@ -118,3 +118,16 @@ Não entra: pytest, framework web, Postgres no runner, Hugging Face Hub no job (
 | `libportaudio2` no Ubuntu | Import existente de `voice`/`main` nos testes carrega `sounddevice` |
 | Não criar `develop` nesta task | O YAML pode listar a branch antes dela existir |
 | Sem cache de pip / matrix | Fora do pedido; pipeline básico |
+
+## Job camera-cpp
+
+Em paralelo ao `build-test`, `camera-cpp` usa Ubuntu e timeout de 15 minutos, instalando `g++ cmake gcovr` via apt. CMake compila capture_core e fakes sem headers ESP-IDF. Comandos do workflow:
+
+```sh
+cmake -S tests/cpp/camera_capture -B build/camera -DENABLE_COVERAGE=ON
+cmake --build build/camera
+ctest --test-dir build/camera --output-on-failure
+gcovr --root . --filter 'src/hardware/camera/esp32/components/capture_core/' --fail-under-line 90 --fail-under-branch 90 --print-summary build/camera
+```
+
+Qualquer comando falho reprova o job. A cobertura de linhas/ramos exclui adaptadores de hardware e é impressa no log. Não há build ESP-IDF, flash, rede real de câmera ou artifact C++ neste job. O gate local Python permanece obrigatório; o build ESP-IDF e o ensaio na placa são validações separadas.

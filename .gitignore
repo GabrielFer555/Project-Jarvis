@@ -227,3 +227,7 @@ src/voice/models/pt_BR-faber-medium.onnx.json
 
 #Development Prompt File
 /prompts/
+# ESP-IDF local configuration and generated dependencies
+src/hardware/camera/esp32/sdkconfig
+src/hardware/camera/esp32/sdkconfig.old
+src/hardware/camera/esp32/managed_components/

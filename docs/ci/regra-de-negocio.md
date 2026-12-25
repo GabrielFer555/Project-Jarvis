@@ -9,7 +9,7 @@ O CI não substitui o gate local (`py -3.11 -m compileall src` e `unittest disco
 ## Comportamento
 
 - Disparo: evento `pull_request` com base `main` ou `develop`, nos tipos `opened`, `synchronize` e `reopened`. Abrir o PR e empurrar commits no head reexecutam o job. Push direto, merge e PR contra outra branch **não** disparam.
-- Ordem fixa: instalar dependências → **build** (`compileall` em `src/`) → **todos** os testes em `tests/` → **publicar** o XML como artifact `test-results`.
+- No job Python, ordem fixa: instalar dependências → **build** (`compileall` em `src/`) → **todos** os testes em `tests/` → **publicar** o XML como artifact `test-results`.
 - Build verde: `src/` gera bytecode sem erro. Build vermelho: job failed; testes não rodam.
 - Testes: `unittest` via descoberta em `tests/`. Relatório JUnit XML escrito em `test-results/`. Um TestCase falho ou um erro de import no discover deixa o job failed.
 - Artifact: os `*.xml` de `test-results/` sobem com `actions/upload-artifact` mesmo se os testes falharam. Se o build quebrou e não há XML, o upload não adiciona uma segunda falha.
@@ -41,6 +41,10 @@ O CI não substitui o gate local (`py -3.11 -m compileall src` e `unittest disco
 
 - Criar a branch `develop`.
 - Rodar em `push` para `main`/`develop`.
-- Anotação JUnit no PR, coverage, lint, cache de pip, matrix de SO.
+- Anotação JUnit no PR, cobertura Python, lint, cache de pip, matrix de SO.
 - Secrets, Postgres, Docker ou rede real no job.
-- Mudar testes, `src/` ou `requirements.txt` (exceto o pip extra `unittest-xml-reporting` **no runner**).
+- Compilar firmware ESP-IDF ou validar hardware no runner.
+
+## Gate C++ da câmera
+
+O mesmo PR executa também o job independente `camera-cpp` (Ubuntu, timeout 15 minutos): instalar GCC/CMake/GCovr → compilar núcleo e fakes → CTest → verificar cobertura. Falha de compilação, teste ou cobertura abaixo de 90% de linhas ou 90% de ramos deixa o job vermelho. A métrica abrange somente capture_core; driver, Wi-Fi e HTTP ESP-IDF ficam fora. O job Python e seu artifact XML permanecem preservados. O job C++ imprime cobertura no log, sem artifact adicional. Build ESP-IDF e ensaio físico são validações separadas, ainda pendentes.

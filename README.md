@@ -44,7 +44,7 @@ project-jarvis/
 │   │   └── models/             # modelos Piper
 │   ├── hardware/
 │   │   └── face/               # rosto: ABC, terminal, LCD (TODO)
-│   ├── vision/                 # câmera e percepção — ainda vazio
+│   ├── vision/                 # análise de imagens futura — ainda vazio
 │   ├── memory/                 # sessões, mensagens e raciocínios (Postgres)
 │   │   ├── models.py
 │   │   ├── db.py
@@ -91,6 +91,7 @@ project-jarvis/
 | Raciocínio Groq | Feito | `generate_reply` devolve `Reply`; `--text` mostra o raciocínio; tabela `reasonings` |
 | Janela de conversa por voz | Feito | Depois do TTS, escuta sem wake word (`CONVERSATION_WINDOW_SECONDS`, default 15s de silêncio) |
 | CI GitHub Actions | Feito | PR para `main` ou `develop` dispara build + unittest + artifact XML |
+| Captura de visão | Software implementado | Firmware e cliente Python; build ESP-IDF e placa pendentes |
 | 5. Locomoção | Pendente | Andar e reagir a comandos da LLM |
 | 6. Integração no hardware | Parcial | Rosto no terminal; LCD no Raspberry Pi ainda TODO |
 
@@ -170,6 +171,47 @@ Testes locais: `py -3.11 -m unittest discover -s tests -v`. Pull request para `m
 ## Próximo passo
 
 Com observabilidade por sessão entregue, seguir para locomoção e, no hardware, desenhar os quatro estados do rosto no LCD.
+
+## Câmera ESP32-S3 / OV3660
+
+A captura sob demanda está em [docs/visao/](docs/visao/regra-de-negocio.md). O **ESP-IDF** fornece as bibliotecas de Wi-Fi/HTTP, FreeRTOS e ferramentas para transformar o C++ em firmware e gravá-lo no ESP32. Depois do flash, a placa funciona ao receber energia; o cliente Python acessa a câmera pela rede.
+
+Dependências do firmware: **ESP-IDF >=5.1 e <6.0**, compilador Xtensa para ESP32-S3, Git, Python do ambiente ESP-IDF, CMake e Ninja. Instale pelo instalador oficial/Espressif Installation Manager, selecionando uma versão 5.x; a instalação local usada nesta configuração é **5.5.7**. A versão 6.x é recusada pelo manifesto. O componente `espressif/esp32-camera` **2.2.0** é obtido pelo gerenciador de componentes durante a configuração. Veja o [guia de instalação no Windows](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32s3/get-started/windows-setup.html).
+
+Abra o terminal do ESP-IDF da versão instalada. No PowerShell comum, o exemplo abaixo ativa a instalação local 5.5.7; ajuste o caminho se necessário. A liberação de scripts vale somente para essa sessão:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+. "C:\Espressif\tools\Microsoft.v5.5.7.PowerShell_profile.ps1"
+idf.py --version
+```
+
+Confirme a versão 5.x. Partindo da raiz do repositório, execute cada comando em sua própria linha:
+
+```powershell
+Set-Location .\src\hardware\camera\esp32
+idf.py set-target esp32s3
+idf.py menuconfig
+idf.py build
+```
+
+Use `set-target` na configuração inicial; ele reinicializa a configuração e não precisa ser repetido a cada build. Em **Jarvis camera**, configure SSID/senha e GPIOs; **S** salva e **Q** sai. Configuração de PSRAM, pinout LAFVIN e solução dos erros encontrados estão no [guia do firmware](src/hardware/camera/esp32/README.md). Credenciais ficam no `sdkconfig` local ignorado, nunca nos defaults versionados ou `.env` Python.
+
+O primeiro build pode executar mais de mil tarefas, pois compila também as bibliotecas. Aguarde `Project build complete`. Para gravar, conecte a placa por cabo de dados na **USB-UART**, identifique sua porta no Gerenciador de Dispositivos e substitua `COM5` abaixo:
+
+```powershell
+idf.py -p COM5 flash monitor
+```
+
+O flash substitui o firmware da placa. Feche outros monitores seriais que estejam usando a porta. O monitor informa o IP; após câmera/Wi-Fi prontos, GET `/capture` retorna JPEG novo ou HTTP 503. Saia do monitor com **Ctrl+]**. Para abrir somente os logs depois, use `idf.py -p COM5 monitor`.
+
+```python
+from src.hardware.camera.client import capture_jpeg
+
+jpeg = capture_jpeg("http://<IP>", timeout_seconds=5.0)
+```
+
+A função só retorna bytes, sem arquivo automático ou LLM. Para baixar manualmente: `curl.exe http://<IP>/capture --output captura.jpg`. O CI preserva Python e acrescenta CTest e cobertura mínima de 90% de linhas/ramos do núcleo C++. O ambiente 5.5.7 e o menuconfig foram abertos localmente; a compilação foi iniciada, mas sua conclusão, o flash e a captura física ainda não foram confirmados. Após validar a placa, a tool e análise pela LLM serão outra task.
 
 ## Licença
 
