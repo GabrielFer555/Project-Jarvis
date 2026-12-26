@@ -21,7 +21,7 @@ from memory.conversation import (
     append_message,
     build_window,
 )
-from memory.db import get_database_url, ping
+from memory.db import get_database_url, ping_postgres
 from memory.models import Message, Reasoning
 
 
@@ -188,7 +188,7 @@ class PingTests(unittest.TestCase):
 
         with patch("memory.db.get_engine", return_value=engine):
             with patch("memory.db.assert_schema_up_to_date") as schema_check:
-                ping()
+                ping_postgres()
 
         engine.connect.assert_called_once_with()
         connection.execute.assert_called_once()

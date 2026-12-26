@@ -13,7 +13,7 @@ from api.routers.health import health
 
 class HealthTests(unittest.TestCase):
     def test_both_dependencies_up_returns_ok(self) -> None:
-        with patch("api.routers.health.ping") as ping:
+        with patch("api.routers.health.ping_postgres") as ping:
             with patch("api.routers.health.ping_groq") as ping_groq:
                 status, payload = health()
 
@@ -33,7 +33,7 @@ class HealthTests(unittest.TestCase):
         for name, postgres_error, groq_error, postgres, groq in cases:
             with self.subTest(name=name):
                 with patch(
-                    "api.routers.health.ping", side_effect=postgres_error
+                    "api.routers.health.ping_postgres", side_effect=postgres_error
                 ) as ping:
                     with patch(
                         "api.routers.health.ping_groq", side_effect=groq_error
@@ -54,7 +54,7 @@ class HealthTests(unittest.TestCase):
 
     def test_both_dependencies_down_returns_sanitized_payload(self) -> None:
         with patch(
-            "api.routers.health.ping",
+            "api.routers.health.ping_postgres",
             side_effect=RuntimeError("postgres_password=secret DATABASE_URL=url"),
         ):
             with patch(
