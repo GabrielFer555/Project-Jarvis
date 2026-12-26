@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError, URLError
@@ -12,6 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent import brain
 from agent.settings import Settings
+
+_LANGFUSE_SETTINGS = dict(
+    langfuse_public_key="pk-lf-test",
+    langfuse_secret_key="sk-lf-test",
+    langfuse_base_url="http://127.0.0.1:3000",
+    langfuse_init_project_public_key="pk-lf-test",
+    langfuse_init_project_secret_key="sk-lf-test",
+    encryption_key="0123456789abcdef" * 4,
+)
 
 
 class BrainTests(unittest.TestCase):
@@ -26,14 +36,27 @@ class BrainTests(unittest.TestCase):
             "agent.brain.load_window", side_effect=self._window_including_last_user
         )
         schema = patch("agent.brain.assert_schema_up_to_date")
+        init_observability = patch("agent.brain.init_observability")
+        ping_langfuse = patch("agent.brain.ping_langfuse")
+        self.mock_trace = MagicMock()
+        trace = patch(
+            "agent.brain.trace_turn",
+            side_effect=lambda *_args: nullcontext(self.mock_trace),
+        )
         self.mock_resolve = resolve.start()
         self.mock_append = append.start()
         self.mock_load_window = window.start()
         self.mock_schema = schema.start()
+        self.mock_init_observability = init_observability.start()
+        self.mock_ping_langfuse = ping_langfuse.start()
+        self.mock_trace_turn = trace.start()
         self.addCleanup(resolve.stop)
         self.addCleanup(append.stop)
         self.addCleanup(window.stop)
         self.addCleanup(schema.stop)
+        self.addCleanup(init_observability.stop)
+        self.addCleanup(ping_langfuse.stop)
+        self.addCleanup(trace.stop)
 
     def tearDown(self) -> None:
         self._reset_globals()
@@ -168,6 +191,7 @@ class BrainTests(unittest.TestCase):
             postgres_user="jarvis",
             postgres_password="jarvis",
             postgres_db="jarvis",
+            **_LANGFUSE_SETTINGS,
         )
         with patch("agent.brain.ChatGroq") as mock_chatgroq:
             with patch("agent.brain.load_settings", return_value=settings):
@@ -185,11 +209,13 @@ class BrainTests(unittest.TestCase):
             postgres_user="jarvis",
             postgres_password="jarvis",
             postgres_db="jarvis",
+            **_LANGFUSE_SETTINGS,
         )
         with patch("agent.brain.ChatGroq") as mock_chatgroq:
             with patch("agent.brain.load_settings", return_value=settings):
                 brain.init_brain()
         kwargs = mock_chatgroq.call_args.kwargs
+        self.assertEqual(kwargs["api_key"].get_secret_value(), settings.token)
         self.assertEqual(kwargs["max_tokens"], 1024)
         self.assertEqual(kwargs["model_kwargs"], {"include_reasoning": True})
 
@@ -200,6 +226,7 @@ class BrainTests(unittest.TestCase):
             postgres_user="jarvis",
             postgres_password="jarvis",
             postgres_db="jarvis",
+            **_LANGFUSE_SETTINGS,
         )
         response = MagicMock()
         response.getcode.return_value = 200
@@ -233,6 +260,7 @@ class BrainTests(unittest.TestCase):
             postgres_user="jarvis",
             postgres_password="jarvis",
             postgres_db="jarvis",
+            **_LANGFUSE_SETTINGS,
         )
         failures = (
             HTTPError(
@@ -359,7 +387,7 @@ class BrainTests(unittest.TestCase):
         def track_append(_sid, role, _content, _language="", **_kwargs):
             order.append(role)
 
-        def track_invoke(_messages):
+        def track_invoke(_messages, **_kwargs):
             order.append("invoke")
             return "ok"
 

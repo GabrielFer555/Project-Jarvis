@@ -2,7 +2,6 @@ from pathlib import Path
 import wave
 
 import numpy as np
-import sounddevice as sd
 from piper import PiperVoice
 
 from .mic import play_audio

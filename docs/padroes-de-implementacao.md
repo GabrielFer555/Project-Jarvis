@@ -15,13 +15,14 @@ A skill `spec` respeita estes padrões ao montar o plano. A skill `rock-it` lê 
 - Fail-closed na subida: credencial ou arquivo obrigatório ausente levanta `RuntimeError` antes do loop começar.
 - Identidade e guardrails da LLM ficam em markdown (`src/agent/instructions.md`), não em string no Python.
 - Backend de hardware em classe separada; o loop conhece só a abstração (ex.: `RobotFace` / `create_face()`).
-- Postgres de desenvolvimento sobe por `docker-compose.yml` na raiz; não é instalado na máquina.
+- O `docker-compose.yml` da raiz sobe o Postgres de desenvolvimento e a stack Langfuse self-hosted; o banco da memória não é instalado na máquina e não é reutilizado pelo Langfuse.
 
 ## Stack obrigatória
 
 | Camada | Tecnologia |
 | --- | --- |
 | Linguagem | Python 3.11 |
+| Firmware de câmera | C++17, ESP-IDF >=5.1 e <6.0, alvo ESP32-S3; `espressif/esp32-camera` 2.2.0 |
 | Cérebro (LLM) | Groq via LangChain (`ChatGroq`) |
 | Orquestração de LLM | LangChain (`langchain-core`, `langchain-groq`) |
 | STT | `faster-whisper` |
@@ -30,6 +31,7 @@ A skill `spec` respeita estes padrões ao montar o plano. A skill `rock-it` lê 
 | Acesso a dados | SQLAlchemy 2.0 ORM + Alembic |
 | Banco | Postgres (sessões e mensagens; vetores na task do RAG) |
 | HTTP local | stdlib `http.server` para a API atual; sem framework web |
+| Observabilidade | Langfuse self-hosted (`langfuse` SDK, callback LangChain e stack no Docker Compose) |
 
 O Hugging Face Hub é fonte de artefatos STT/TTS, **não** provedor do cérebro.
 
@@ -55,7 +57,40 @@ python -m compileall src
 python -m xmlrunner discover -s tests -v -o test-results
 ```
 
-O gate `compileall` + `unittest` vale na máquina e no GitHub. `compileall` é o build deste repositório (Python puro, sem empacotamento): erro de sintaxe ou bytecode impede os testes. Os testes são `unittest`; `pytest` não é dependência do projeto. O relatório JUnit XML é gerado só no runner (`unittest-xml-reporting` / `xmlrunner`), instalado no job — não entra em `requirements.txt`. `test-results/` está no `.gitignore`.
+O gate `compileall` + `unittest` vale na máquina e no GitHub. `compileall` é o build da parte Python (sem empacotamento): erro de sintaxe ou bytecode impede os testes. Os testes Python são `unittest`; `pytest` não é dependência do projeto. O relatório JUnit XML é gerado só no runner (`unittest-xml-reporting` / `xmlrunner`), instalado no job — não entra em `requirements.txt`. `test-results/` está no `.gitignore`.
+
+## C++ e ESP-IDF
+
+- Aplicar SOLID e Clean Code: responsabilidades pequenas, nomes claros e dependências por interfaces nas fronteiras de hardware e transporte.
+- O núcleo de captura usa Model (`Frame`/`ICamera`), Controller (`CaptureController`) e View (`IImageResponse`). Adaptadores ESP-IDF ficam separados; bootstrap apenas configura e conecta os componentes. Essa organização não impõe MVC ao Python existente.
+- O núcleo compila sem headers ESP-IDF. Posse do framebuffer é explícita e protegida por RAII: recurso adquirido retorna exatamente uma vez, inclusive quando o envio falha. Não persistir ou copiar o frame sem necessidade.
+- GPIOs e PSRAM dependem da placa real. Não presumir pinout. Credenciais do firmware ficam no `sdkconfig` local ignorado; nunca em defaults versionados, logs ou artefatos publicados.
+- Componente de câmera tem versão fixada no manifesto. Mudanças de integração exigem build ESP-IDF e validação na placa; testes de host não substituem esses gates. Registrar indisponibilidades sem declarar validação física.
+- Checklist de implementação C++: [.agents/agents/cpp-implementer.md](../.agents/agents/cpp-implementer.md).
+
+Gate de host, da raiz do repositório (Linux, GCC/GCov, CMake/CTest e GCovr):
+
+```sh
+cmake -S tests/cpp/camera_capture -B build/camera -DENABLE_COVERAGE=ON
+cmake --build build/camera
+ctest --test-dir build/camera --output-on-failure
+gcovr --root . --filter 'src/hardware/camera/esp32/components/capture_core/' --fail-under-line 90 --fail-under-branch 90 --print-summary build/camera
+```
+
+O job `camera-cpp` mantém mínimo de 90% de linhas e 90% de ramos no `capture_core`, com fakes de câmera e resposta HTTP. Adaptadores ESP-IDF ficam fora da cobertura de host. O job Python permanece obrigatório e independente. Cobertura não justifica testes redundantes: verificar decisões, falhas e ciclo de vida do recurso.
+
+Instalar ESP-IDF 5.x com Git, Python do ESP-IDF, compilador Xtensa, CMake e Ninja. O ambiente Python do firmware é independente do `py -3.11` usado pela aplicação. Ativar a versão correta em cada terminal e conferir `idf.py --version`; a instalação local usada é 5.5.7. ESP-IDF 6.x não atende ao manifesto atual.
+
+Em terminal ESP-IDF ativado, dentro de `src/hardware/camera/esp32/`:
+
+```text
+idf.py set-target esp32s3
+idf.py menuconfig
+idf.py build
+idf.py -p COM5 flash monitor
+```
+
+Usar `set-target` na configuração inicial, pois reinicializa a configuração; nas alterações seguintes, `idf.py build` faz compilação incremental. COM5 é exemplo: selecionar a porta USB-UART real. Flash substitui o firmware da placa; sair do monitor com Ctrl+]. Configure câmera e Wi-Fi localmente antes da integração/flash; ativação PowerShell, pinout e solução de problemas em [README do firmware](../src/hardware/camera/esp32/README.md).
 
 ## Formato do plano
 
@@ -124,3 +159,5 @@ O mesmo `unittest discover` em `tests/` roda no GitHub Actions em pull request p
 | CI em PR para `main` e `develop` | O mesmo gate compileall + unittest vale no GitHub, não só na máquina |
 | `unittest-xml-reporting` só no runner | Relatório XML é necessidade do CI, não do robô em runtime; pytest continua fora |
 | `test-results/` no `.gitignore` | XML gerado localmente ou copiado do runner não é versionado |
+| Langfuse self-hosted no Compose | Traces ficam na stack local, com Postgres e volumes próprios, sem Langfuse Cloud |
+| `langfuse` em `requirements.txt` | SDK permitido para o trace por turno e o callback LangChain |

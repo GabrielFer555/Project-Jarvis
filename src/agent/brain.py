@@ -5,10 +5,17 @@ from urllib.request import Request, urlopen
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
+from pydantic import SecretStr
 
 from memory.conversation import append_message, load_window, resolve_session
 from memory.db import assert_schema_up_to_date
 
+from .observability import (
+    init_observability,
+    ping_langfuse,
+    tool_calls_from_message,
+    trace_turn,
+)
 from .settings import Settings, load_settings
 
 _INSTRUCTIONS_PATH = Path(__file__).resolve().parent / "instructions.md"
@@ -58,9 +65,11 @@ def init_brain() -> Settings:
     _instructions = _read_instructions()
     _settings = load_settings()
     assert_schema_up_to_date()
+    init_observability()
+    ping_langfuse(_settings)
     _llm = ChatGroq(
         model=_settings.model,
-        api_key=_settings.token,
+        api_key=SecretStr(_settings.token),
         temperature=0.7,
         max_tokens=1024,
         model_kwargs={"include_reasoning": True},
@@ -110,18 +119,43 @@ def generate_reply(text: str, language: str = "") -> Reply:
             messages.append(HumanMessage(content=_wrap_person(content)))
         else:
             messages.append(AIMessage(content=content))
-    raw = _llm.invoke(messages)
-    if hasattr(raw, "content") and raw.content is not None:
-        spoken = str(raw.content).strip()
-    else:
-        spoken = ""
-    additional = getattr(raw, "additional_kwargs", None)
-    raw_reasoning = (
-        additional.get("reasoning_content") if isinstance(additional, dict) else None
-    )
-    if isinstance(raw_reasoning, str) and raw_reasoning.strip():
-        reasoning = raw_reasoning.strip()
-    else:
-        reasoning = None
-    append_message(sid, "assistant", spoken, language, reasoning=reasoning)
-    return Reply(spoken=spoken, reasoning=reasoning)
+    reply: Reply | None = None
+    invoke_error: Exception | None = None
+    try:
+        with trace_turn(sid, text) as trace:
+            try:
+                raw = _llm.invoke(messages, config={"callbacks": [trace.handler]})
+            except Exception as exc:
+                invoke_error = exc
+                try:
+                    trace.fail(exc)
+                except Exception as trace_exc:
+                    print(f"Falha ao registrar erro no Langfuse: {trace_exc}")
+                raise
+            if hasattr(raw, "content") and raw.content is not None:
+                spoken = str(raw.content).strip()
+            else:
+                spoken = ""
+            additional = getattr(raw, "additional_kwargs", None)
+            raw_reasoning = (
+                additional.get("reasoning_content") if isinstance(additional, dict) else None
+            )
+            if isinstance(raw_reasoning, str) and raw_reasoning.strip():
+                reasoning = raw_reasoning.strip()
+            else:
+                reasoning = None
+            append_message(sid, "assistant", spoken, language, reasoning=reasoning)
+            reply = Reply(spoken=spoken, reasoning=reasoning)
+            try:
+                trace.complete(reply.spoken, reply.reasoning, tool_calls_from_message(raw))
+            except Exception as exc:
+                print(f"Falha ao registrar trace no Langfuse: {exc}")
+    except Exception as exc:
+        if reply is None:
+            if invoke_error is not None and exc is not invoke_error:
+                print(f"Falha ao finalizar trace no Langfuse: {exc}")
+                raise invoke_error
+            raise
+        print(f"Falha ao finalizar trace no Langfuse: {exc}")
+    assert reply is not None
+    return reply

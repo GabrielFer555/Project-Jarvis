@@ -30,7 +30,7 @@ Os arquivos da pasta da task são o **registro daquela decisão, congelado no te
 
 ## Quando aplicar
 
-Toda solicitação de feature, correção, integração ou mudança neste repositório. Produza o plano **e aguarde** `/rock-it`. Não espere o usuário pedir o documento.
+Toda solicitação de feature, correção, integração ou mudança neste repositório. Produza o plano **e aguarde** `$rock-it`. Não espere o usuário pedir o documento.
 
 - Pedido de feature **sem** plano → gerar a pasta da task e parar.
 - Pedido de **executar / implementar** um plano que já existe → não usar esta skill; isso é a skill `rock-it`.
@@ -141,8 +141,8 @@ Pastas de tasks antigas não são migradas quando o formato muda; elas são regi
 1. Detectar branch base (`git branch --show-current` / `git rev-parse --abbrev-ref HEAD`).
 2. Fazer a **Fase 1** (inventário e impacto): índice, docs afetadas, padrões vigentes.
 3. Calcular o próximo `{NNN}` e gravar `spec/task-{slug}-{NNN}/` com `plano.md`, `regra-de-negocio.md` e `arquitetura.md`. Publicar o `plano.md` no chat.
-4. Se **Dúvidas impeditivas** não estiver vazio: **parar**, listar as dúvidas, esperar resposta. Não inventar. Não pedir `/rock-it` até as dúvidas serem resolvidas e o plano atualizado.
-5. Caso contrário: **parar**. Informar os caminhos gravados e pedir para o usuário chamar a skill `rock-it` (`/rock-it`).
+4. Se **Dúvidas impeditivas** não estiver vazio: **parar**, listar as dúvidas, esperar resposta. Não inventar. Não pedir `$rock-it` até as dúvidas serem resolvidas e o plano atualizado.
+5. Caso contrário: **parar**. Informar os caminhos gravados e pedir para o usuário chamar a skill `rock-it` (`$rock-it`).
 6. Não executar etapas, não escrever testes, não tocar `src/`, `README.md`, `docs/progresso.md` nem `docs/`.
 
 ## Formato do plano
@@ -248,7 +248,7 @@ Depois de gravar os três arquivos, a resposta ao usuário deve:
 1. Confirmar os caminhos (`spec/task-{slug}-{NNN}/plano.md`, `regra-de-negocio.md`, `arquitetura.md`)
 2. Dizer qual documentação de `docs/` o plano prevê atualizar ou criar
 3. Dizer que **nada foi implementado** e que `docs/` não foi tocado
-4. Pedir a skill **rock-it** (`/rock-it`) para executar o plano
+4. Pedir a skill **rock-it** (`$rock-it`) para executar o plano
 
 ## Projeto
 

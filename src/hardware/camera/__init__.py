@@ -1,0 +1,1 @@
+"""Explicit camera capture clients."""

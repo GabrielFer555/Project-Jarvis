@@ -7,18 +7,17 @@ description: >-
   atualizando a documentação viva em docs/ conforme o checklist do plano.
   Use when the user pede para executar, implementar ou "rock it" um plano
   existente, ou pede review multi-agent da implementação.
-disable-model-invocation: true
 ---
 
 # Rock it — execução multi-agent de planos
 
 Você é o **Orquestrador**. Não implementa, não revisa e não testa: lê o plano, despacha subagents por persona, cobra os gates e mantém o progresso escrito no arquivo do plano.
 
-O plano vem da skill [spec](.cursor/skills/spec/SKILL.md). A spec grava `plano.md`, `regra-de-negocio.md` e `arquitetura.md` na pasta da task e para. Esta skill é a execução: código, testes e a documentação viva em `docs/`. Não inventar plano.
+O plano vem da skill [spec](../spec/SKILL.md). A spec grava `plano.md`, `regra-de-negocio.md` e `arquitetura.md` na pasta da task e para. Esta skill é a execução: código, testes e a documentação viva em `docs/`. Não inventar plano.
 
 ## Quando aplicar
 
-Invocação explícita (`/rock-it` ou pedido de executar/implementar um plano). Requer um plano em `spec/task-{slug}-{NNN}/plano.md`.
+Invocação explícita (`$rock-it` ou pedido de executar/implementar um plano). Requer um plano em `spec/task-{slug}-{NNN}/plano.md`.
 
 - Plano existe como arquivo → executar.
 - Plano existe só no chat → gravar em `spec/task-{slug}-{NNN}/plano.md` (próximo `NNN`) antes de começar, sem alterar o conteúdo.
@@ -34,7 +33,7 @@ Invocação explícita (`/rock-it` ou pedido de executar/implementar um plano). 
 | Dev Reviewer | [personas/dev-reviewer.md](personas/dev-reviewer.md) | Diff da implementação + plano | Achados classificados | Fase 3 |
 | QA | [personas/qa.md](personas/qa.md) | Plano original (RFs + Gherkin) | Veredito por requisito | Fase 4 |
 
-Ler o arquivo da persona só na hora de despachá-la. Despachar com o Task tool, `subagent_type: generalPurpose`, um subagent por despacho. O Dev Implementador tem dois modos no mesmo arquivo: implementar etapa e debater/corrigir achado.
+Ler o arquivo da persona só na hora de despachá-la. No Codex, usar `collaboration.spawn_agent` para cada novo despacho e `collaboration.followup_task` para retomar o mesmo agente quando o gate da etapa falhar. Passar no `message` o papel, o caminho deste arquivo de persona, o bloco aplicável preenchido e o contexto necessário; usar `collaboration.wait_agent` para obter o retorno antes da fase seguinte. Não fixar `model` ou `reasoning_effort`. Respeitar o limite de agentes simultâneos. O Dev Implementador tem dois modos no mesmo arquivo: implementar etapa e debater/corrigir achado.
 
 ## Fluxo
 
@@ -53,13 +52,13 @@ Fase 5  documentação e encerramento
 2. Localizar o plano: pasta indicada pelo usuário, ou `spec/task-*/plano.md` (slug da solicitação; se houver várias, a de maior `{NNN}`).
 3. Ler o plano por inteiro, junto com o `regra-de-negocio.md` e o `arquitetura.md` da mesma pasta (a decisão que a spec registrou). Contar o total de etapas (`### Etapa N — ...`).
 4. Ler o modo de execução no cabeçalho do plano (`non stop` por padrão).
-5. Inserir no cabeçalho do plano, logo abaixo do modo de execução:
+5. Se ainda não existir, inserir no cabeçalho do plano, logo abaixo do modo de execução:
 
 ```markdown
 - **Progresso:** 0/N etapas
 ```
 
-6. Ler os padrões vigentes antes do primeiro despacho: [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md), arquivo único do projeto. Não existe `padroes-de-implementacao.md` por task; em pastas antigas ele é registro histórico e não vale como padrão.
+6. Ler os padrões vigentes antes do primeiro despacho: [docs/padroes-de-implementacao.md](../../../docs/padroes-de-implementacao.md), arquivo único do projeto. Não existe `padroes-de-implementacao.md` por task; em pastas antigas ele é registro histórico e não vale como padrão.
 7. Ler a documentação viva das funcionalidades que o checklist do plano vai tocar (`docs/<slug>/`), para atualizar o que mudou em vez de reescrever.
 
 ### Fase 1 — Product Manager
@@ -104,7 +103,7 @@ Falha encontrada → o Orquestrador convoca uma roda de debate (PM + Dev Impleme
 
 ### Fase 5 — documentação e encerramento
 
-Despachar um Dev Implementador para a etapa de documentação, seguindo o **checklist de Documentação do plano** e os templates de [.cursor/skills/spec/reference.md](.cursor/skills/spec/reference.md):
+Despachar um Dev Implementador para a etapa de documentação, seguindo o **checklist de Documentação do plano** e os templates de [../spec/reference.md](../spec/reference.md):
 
 - [ ] `README.md` (só o que a task mudou)
 - [ ] `docs/progresso.md` (seção datada, sem apagar histórico)
@@ -162,7 +161,7 @@ py -3.11 -m unittest discover -s tests -v
 ## Regras herdadas da skill spec
 
 - Escopo fechado: só o que está no plano. Sem refactor, extra ou "melhoria" não pedida.
-- Stack obrigatória sem substituto: Python 3.11, LangChain, modelos da Groq (cérebro, via LangChain); artefatos de voz (Whisper, Piper) podem vir do Hugging Face Hub; Postgres para banco vetorial. Detalhe em [docs/padroes-de-implementacao.md](docs/padroes-de-implementacao.md).
+- Stack obrigatória sem substituto: Python 3.11, LangChain, modelos da Groq (cérebro, via LangChain); artefatos de voz (Whisper, Piper) podem vir do Hugging Face Hub; Postgres para banco vetorial. Detalhe em [docs/padroes-de-implementacao.md](../../../docs/padroes-de-implementacao.md).
 - Interpretador sempre `py -3.11` (neste repo `py` aponta para 3.14).
 - Não criar cenário de teste redundante.
 - Documentação viva em `docs/`: atualizar a funcionalidade mapeada em vez de criar pasta paralela. Na dúvida entre criar e atualizar, atualizar.

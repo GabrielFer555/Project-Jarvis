@@ -1,0 +1,138 @@
+menu "Jarvis camera"
+
+config JARVIS_WIFI_SSID
+    string "Wi-Fi SSID (local secret)"
+    default ""
+
+config JARVIS_WIFI_PASSWORD
+    string "Wi-Fi WPA2/WPA3 password (local secret)"
+    default ""
+
+config JARVIS_WIFI_TIMEOUT_SECONDS
+    int "Wi-Fi startup timeout (seconds)"
+    range 1 120
+    default 30
+
+config JARVIS_PIN_PWDN
+    int "OV3660 PWDN GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_RESET
+    int "OV3660 RESET GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_XCLK
+    int "OV3660 XCLK GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_SIOD
+    int "OV3660 SIOD GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_SIOC
+    int "OV3660 SIOC GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_VSYNC
+    int "OV3660 VSYNC GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_HREF
+    int "OV3660 HREF GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_PCLK
+    int "OV3660 PCLK GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D0
+    int "OV3660 D0 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D1
+    int "OV3660 D1 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D2
+    int "OV3660 D2 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D3
+    int "OV3660 D3 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D4
+    int "OV3660 D4 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D5
+    int "OV3660 D5 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D6
+    int "OV3660 D6 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_PIN_D7
+    int "OV3660 D7 GPIO (-1 = unconfigured/not wired)"
+    range -1 48
+    default -1
+
+config JARVIS_XCLK_MHZ
+    int "Camera XCLK frequency (MHz)"
+    range 10 20
+    default 20
+
+config JARVIS_USE_PSRAM
+    bool "Allocate camera framebuffer in PSRAM"
+    depends on SPIRAM
+    default n
+    help
+        Enable and configure the board's PSRAM in Component config first.
+
+choice JARVIS_FRAME_SIZE
+    prompt "JPEG resolution"
+    default JARVIS_FRAME_QVGA
+
+config JARVIS_FRAME_QVGA
+    bool "QVGA (320x240)"
+
+config JARVIS_FRAME_VGA
+    bool "VGA (640x480, PSRAM required)"
+    depends on JARVIS_USE_PSRAM
+
+endchoice
+
+config JARVIS_CAMERA_VFLIP
+    bool "Flip image vertically"
+    default n
+    help
+        Enable to reverse the sensor image vertically before JPEG capture.
+
+config JARVIS_CAMERA_HMIRROR
+    bool "Mirror image horizontally"
+    default n
+    help
+        Enable together with vertical flip for a 180-degree rotation.
+
+config JARVIS_JPEG_QUALITY
+    int "JPEG quality (lower is better)"
+    range 0 63
+    default 12
+
+endmenu

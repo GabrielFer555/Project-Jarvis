@@ -281,12 +281,44 @@ Documentação viva em `docs/ci/`. Decisão da task em `spec/task-pipeline-githu
 
 1. **Install dependencies vermelho no GitHub.** `requirements.txt` estava em UTF-16 LE (bytes nulos entre as letras). O pip do Ubuntu lê UTF-8 e falhou com `Invalid requirement: 'p\x00i\x00p\x00e\x00r\x00-\x00t\x00t\x00s\x00'`. No Windows o pip aceita o arquivo; o CI não. O conteúdo dos pacotes não mudou: o arquivo foi regravado em UTF-8.
 
+## 2026-12-16
+
+### Observabilidade Langfuse por sessão
+
+O Compose da raiz passou a subir o Langfuse self-hosted com web, worker, Postgres próprio, ClickHouse, Redis e MinIO, além do Postgres do Jarvis. A UI publica somente `127.0.0.1:3000`; os serviços de apoio não publicam portas no host. O headless init cria organização, projeto, usuário e chaves. O `langfuse-web` usa `HOSTNAME=0.0.0.0` para o healthcheck interno em `/api/public/ready` responder. A subida real com `.env.example` passou em `docker compose up -d --wait`, incluindo o Postgres Jarvis saudável, e o endpoint de projetos autenticado respondeu HTTP 200.
+
+`src/agent/observability.py` inicializa o SDK, valida o serviço e cria um trace `jarvis.turn` por turno com `session_id` igual ao UUID da sessão Postgres. O callback LangChain registra a geração da Groq; o span `decisao` mostra pensamento, tools oferecidas (sempre vazio), `tool_calls`, `considerou_tools` e fala. Há `flush()` após cada turno. Falha de Groq marca o trace e preserva a exceção original; falha de envio ou finalização após uma resposta pronta aparece no terminal e preserva o `Reply`. O `GET /health`, a memória e a fala não mudaram de contrato.
+
+O review técnico identificou e corrigiu a propagação do `session_id` antes da criação do root e dois casos de finalização de trace: preservar a resposta pronta e preservar a exceção da Groq sob falhas simultâneas. QA aprovou RF1–RF11 e os seis cenários Gherkin. Gate final: `compileall` concluído e 79 testes `unittest` aprovados. Documentação viva criada em `docs/observabilidade/` e atualizada para cérebro, memória e padrões; decisão registrada em `spec/task-observabilidade-langfuse-014/`.
+
+## 2026-12-24
+
+### Captura sob demanda ESP32-S3 / OV3660
+
+Firmware C++ configurável com interfaces e RAII, cliente Python explícito e job C++ no CI com cobertura mínima 90%/90%. Agente C++ e padrões registrados; documentação de visão criada e CI/README atualizados. Sem LLM ou persistência automática.
+
+Review sem achados bloqueantes/relevantes; QA aprovou software. Compileall e 84 unittest passaram; CTest 1/1 e GCovr 100% linhas (12/12) e ramos (8/8), apenas do núcleo, em Ubuntu 24.04/GCC 13.3. Build ESP-IDF, pinout real, flash e ensaio físico pendentes.
+
+## 2026-12-25
+
+### Ambiente ESP-IDF e instruções de gravação
+
+README, guia do firmware, documentação de visão e padrões passaram a explicitar ESP-IDF >=5.1 e <6.0, esp32-camera 2.2.0 e ferramentas necessárias (Git, Python do ESP-IDF, compilador Xtensa, CMake e Ninja). Registrados ativação PowerShell por sessão, diretório correto, menuconfig, build incremental, flash por USB-UART, identificação da COM, monitor e solução dos erros de ambiente/versão/cache encontrados.
+
+Incluída referência de pinout LAFVIN ESP32-S3-WROOM, com fontes da fabricante. Ambiente 5.5.7 e menuconfig abertos, compilação iniciada; não há confirmação de build concluído, flash ou captura física. Esta atualização altera somente documentação.
+
+### Orientação da câmera
+
+Usuário confirmou recepção de imagens da placa, com orientação invertida. Adicionadas opções locais `JARVIS_CAMERA_VFLIP` e `JARVIS_CAMERA_HMIRROR` no menuconfig; o adaptador aplica a transformação no sensor antes de disponibilizar HTTP. As opções são desabilitadas por padrão e podem ser combinadas para rotação de 180 graus. Guia do firmware e arquitetura atualizados. A correção visual depende de habilitar a opção, recompilar, gravar e conferir uma nova captura.
+
 ## Estado atual
 
-Feito: TTS offline (EN/PT), STT com Whisper, wake word "Jarvis", janela de conversa por voz após o TTS (`CONVERSATION_WINDOW_SECONDS`, timeout só de silêncio; take curta zera o relógio só na janela), LLM via LangChain/Groq (`ChatGroq`, sem tools), credenciais `GROQ_API_KEY` / `GROQ_MODEL`, instruções e guardrails do cérebro em `src/agent/instructions.md` (não no Python), loop ouvir → pensar → falar → janela, rosto mock no terminal (Listening durante a janela), chat por texto (`--text`) e debug no Cursor (Python 3.11 + F5), memória conversacional por sessão em Postgres (SQLAlchemy + Alembic; `docker-compose.yml` para o banco de desenvolvimento), API HTTP local com healthcheck agregado de Postgres e Groq, raciocínio da Groq visível no `--text` e gravado em `reasonings`, e pipeline CI no GitHub Actions (PR para `main`/`develop`: build + unittest + artifact XML). Processo de task com documentação viva em `docs/` e decisão registrada por task em `spec/`.
+Feito: TTS offline (EN/PT), STT com Whisper, wake word "Jarvis", janela de conversa por voz após o TTS (`CONVERSATION_WINDOW_SECONDS`, timeout só de silêncio; take curta zera o relógio só na janela), LLM via LangChain/Groq (`ChatGroq`, sem tools), credenciais `GROQ_API_KEY` / `GROQ_MODEL`, instruções e guardrails do cérebro em `src/agent/instructions.md` (não no Python), loop ouvir → pensar → falar → janela, rosto mock no terminal (Listening durante a janela), chat por texto (`--text`) e debug no Cursor (Python 3.11 + F5), memória conversacional por sessão em Postgres (SQLAlchemy + Alembic; `docker-compose.yml` para o banco de desenvolvimento), observabilidade Langfuse self-hosted com trace por turno e `session_id` da memória, API HTTP local com healthcheck agregado de Postgres e Groq, raciocínio da Groq visível no `--text` e gravado em `reasonings`, e pipeline CI no GitHub Actions (PR para `main`/`develop`: build + unittest + artifact XML). Processo de task com documentação viva em `docs/` e decisão registrada por task em `spec/`.
+
+Captura de visão implementada e validada em host; integração física pendente.
 
 Pendente: locomoção, LCD no Raspberry Pi, memória vetorial (RAG).
 
 ## Próximo passo
 
-Locomoção e implementação do LCD (`RaspberryLcdFace`).
+Validar ESP-IDF e placa com pinout real; depois planejar tool de captura e envio à LLM. Locomoção e LCD seguem pendentes.

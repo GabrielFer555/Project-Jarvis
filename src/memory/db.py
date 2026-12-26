@@ -49,7 +49,7 @@ def get_sessionmaker() -> sessionmaker[Session]:
     return _sessionmaker
 
 
-def ping() -> None:
+def ping_postgres() -> None:
     """Confirma que a engine alcança o Postgres. Não confere revisão Alembic."""
     try:
         with get_engine().connect() as connection:

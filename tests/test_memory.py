@@ -21,7 +21,7 @@ from memory.conversation import (
     append_message,
     build_window,
 )
-from memory.db import get_database_url, ping
+from memory.db import get_database_url, ping_postgres
 from memory.models import Message, Reasoning
 
 
@@ -32,6 +32,12 @@ def _settings(**overrides) -> Settings:
         postgres_user="jarvis",
         postgres_password="jarvis",
         postgres_db="jarvis",
+        langfuse_public_key="pk-lf-test",
+        langfuse_secret_key="sk-lf-test",
+        langfuse_base_url="http://127.0.0.1:3000",
+        langfuse_init_project_public_key="pk-lf-test",
+        langfuse_init_project_secret_key="sk-lf-test",
+        encryption_key="0123456789abcdef" * 4,
         postgres_host="localhost",
         postgres_port=5432,
         database_url=None,
@@ -182,7 +188,7 @@ class PingTests(unittest.TestCase):
 
         with patch("memory.db.get_engine", return_value=engine):
             with patch("memory.db.assert_schema_up_to_date") as schema_check:
-                ping()
+                ping_postgres()
 
         engine.connect.assert_called_once_with()
         connection.execute.assert_called_once()
