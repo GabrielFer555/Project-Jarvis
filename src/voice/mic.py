@@ -2,7 +2,6 @@ from collections import deque
 import queue
 
 import numpy as np
-import sounddevice as sd
 
 SAMPLE_RATE = 16000
 CHUNK_MS = 30
@@ -23,6 +22,8 @@ def play_audio(
     blocking: bool = True,
 ) -> None:
     """Play audio with silence around it so the device does not clip either end."""
+    import sounddevice as sd
+
     lead = np.zeros(int(samplerate * lead_s), dtype=audio.dtype)
     tail = np.zeros(int(samplerate * tail_s), dtype=audio.dtype)
     sd.play(
@@ -43,6 +44,8 @@ class MicSession:
     """Keeps the microphone open so listening can start without reopening the device."""
 
     def __init__(self) -> None:
+        import sounddevice as sd
+
         self._q: queue.Queue[np.ndarray] = queue.Queue(maxsize=250)
         self.noise_rms: float | None = None
         self._stream = sd.InputStream(
